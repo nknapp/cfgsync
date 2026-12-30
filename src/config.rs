@@ -271,6 +271,7 @@ pub fn load_config(config_path: &Path) -> Result<ResolvedConfig, String> {
                     } => (pattern.clone(), fp.clone(), dp.clone(), owner.clone()),
                 };
 
+                let pattern = expand_trailing_double_star(&pattern);
                 glob::Pattern::new(&pattern)
                     .map_err(|e| format!("Invalid glob '{}': {}", pattern, e))?;
 
@@ -363,8 +364,29 @@ fn config_owner_home(config_path: &Path) -> Result<PathBuf, String> {
     Ok(user.dir)
 }
 
+/// A pattern ending in `**` (like `etc/keyd/**`) would only match folders, not files.
+/// Turn it into `etc/keyd/**/*`, so that it means "every file under this folder".
+fn expand_trailing_double_star(pattern: &str) -> String {
+    if pattern == "**" || pattern.ends_with("/**") {
+        format!("{pattern}/*")
+    } else {
+        pattern.to_string()
+    }
+}
+
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn trailing_double_star_matches_all_files_below() {
+        assert_eq!(expand_trailing_double_star("etc/keyd/**"), "etc/keyd/**/*");
+        assert_eq!(expand_trailing_double_star("**"), "**/*");
+        assert_eq!(
+            expand_trailing_double_star("etc/**/*.conf"),
+            "etc/**/*.conf"
+        );
+        assert_eq!(expand_trailing_double_star("a**"), "a**");
+    }
     use super::*;
 
     #[test]
